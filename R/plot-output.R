@@ -7,6 +7,21 @@
 #' @param local_output A list of the output from one of the local learning
 #'   algorithms (e.g. `cml()` or `snl()`), with `amat` and `Nodes` entries.
 #' @param true_dag A matrix containing the adjacency matrix for the true DAG.
+#'
+#' @examples
+#' data("asiaDAG")
+#' true_dag <- as.matrix(asiaDAG)
+#' node_names <- colnames(true_dag)
+#' target <- which(node_names == "either")
+#' res <- cml(
+#'   true_dag = true_dag, targets = target,
+#'   node_names = node_names, verbose = FALSE
+#' )
+#'
+#' # plot_output() additionally requires Bioconductor's Rgraphviz package
+#' if (requireNamespace("Rgraphviz", quietly = TRUE)) {
+#'   plot_output(res, true_dag)
+#' }
 #' @export
 plot_output <- function(local_output, true_dag) {
   # Setup

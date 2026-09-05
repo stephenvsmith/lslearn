@@ -17,10 +17,15 @@ Depends:
 Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.1.0
 Suggests:
+    igraph,
+    knitr,
     pcalg,
+    pkgdown,
+    rmarkdown,
     testthat (>= 3.0.0),
     xml2
 Config/testthat/edition: 3
+VignetteBuilder: knitr
 LinkingTo:
     Rcpp,
     RcppArmadillo,

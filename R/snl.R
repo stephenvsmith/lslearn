@@ -21,6 +21,34 @@
 #'   applicable), which orientation rules were used (`rules_used`), and,
 #'   when `data` was supplied, the pre-scaling column means/covariance
 #'   (`data_means`, `data_cov`).
+#'
+#' @examples
+#' data("asiaDAG")
+#' data("asiadf")
+#' true_dag <- as.matrix(asiaDAG)
+#' node_names <- colnames(true_dag)
+#' target <- which(node_names == "either")
+#'
+#' # Population (oracle) version
+#' res_pop <- snl(
+#'   true_dag = true_dag, targets = target,
+#'   node_names = node_names, verbose = FALSE
+#' )
+#' node_names[res_pop$Nodes]
+#'
+#' # Sample version
+#' res_sample <- snl(
+#'   data = asiadf, targets = target,
+#'   node_names = node_names, verbose = FALSE
+#' )
+#' node_names[res_sample$Nodes]
+#'
+#' # For a single target, snl() and cml() agree -- snl()'s baseline
+#' # doesn't coordinate across neighborhoods, but there's only one here
+#' identical(res_pop$amat, cml(
+#'   true_dag = true_dag, targets = target,
+#'   node_names = node_names, verbose = FALSE
+#' )$amat)
 #' @export
 snl <- function(data = NULL, true_dag = NULL, targets,
                 node_names = NULL, lmax = 3, tol = 0.01, mb_tol = 0.05,

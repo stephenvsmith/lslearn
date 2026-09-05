@@ -38,6 +38,35 @@
 #'   Markov Blanket list (`mbList`, if applicable), and, when `data` was
 #'   supplied, the pre-scaling column means/covariance (`data_means`,
 #'   `data_cov`).
+#'
+#' @examples
+#' data("asiaDAG")
+#' data("asiadf")
+#' true_dag <- as.matrix(asiaDAG)
+#' node_names <- colnames(true_dag)
+#' target <- which(node_names == "either")
+#'
+#' # Population (oracle) version: no data, no estimation error
+#' res_pop <- cml(
+#'   true_dag = true_dag, targets = target,
+#'   node_names = node_names, verbose = FALSE
+#' )
+#' node_names[res_pop$Nodes]
+#'
+#' # Sample version: neighborhood and skeleton both estimated from data
+#' res_sample <- cml(
+#'   data = asiadf, targets = target,
+#'   node_names = node_names, verbose = FALSE
+#' )
+#' node_names[res_sample$Nodes]
+#'
+#' # Multiple targets: cml() coordinates orientation between neighborhoods
+#' targets2 <- which(node_names %in% c("tub", "bronc"))
+#' res_multi <- cml(
+#'   true_dag = true_dag, targets = targets2,
+#'   node_names = node_names, verbose = FALSE
+#' )
+#' node_names[res_multi$Nodes]
 #' @export
 cml <- function(data = NULL, true_dag = NULL, targets,
                 node_names = NULL, lmax = 3, tol = 0.01, mb_tol = 0.05,
@@ -159,6 +188,22 @@ cml <- function(data = NULL, true_dag = NULL, targets,
 #' @inheritParams cml
 #'
 #' @returns Same shape as [cml()].
+#'
+#' @examples
+#' data("asiaDAG")
+#' true_dag <- as.matrix(asiaDAG)
+#' node_names <- colnames(true_dag)
+#' target <- which(node_names == "either")
+#'
+#' # Leaves cross-neighborhood ancestral marks unresolved, so mixing them
+#' # with fully-resolved within-neighborhood marks is expected here.
+#' res <- suppressWarnings(
+#'   cml_mag(
+#'     true_dag = true_dag, targets = target,
+#'     node_names = node_names, verbose = FALSE
+#'   )
+#' )
+#' node_names[res$Nodes]
 #' @export
 cml_mag <- function(data = NULL, true_dag = NULL, targets,
                     node_names = NULL, lmax = 3, tol = 0.01, mb_tol = 0.05,

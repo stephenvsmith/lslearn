@@ -69,3 +69,26 @@ via \code{get_all_mbs()}; otherwise \code{true_dag} is used directly (with \code
 if also supplied, used only for the conditional independence tests
 themselves -- the "semi-sample" version).
 }
+\examples{
+data("asiaDAG")
+data("asiadf")
+true_dag <- as.matrix(asiaDAG)
+node_names <- colnames(true_dag)
+target <- which(node_names == "either")
+
+# Population (oracle) version: no data, no estimation error
+res_pop <- cml(true_dag = true_dag, targets = target,
+               node_names = node_names, verbose = FALSE)
+node_names[res_pop$Nodes]
+
+# Sample version: neighborhood and skeleton both estimated from data
+res_sample <- cml(data = asiadf, targets = target,
+                  node_names = node_names, verbose = FALSE)
+node_names[res_sample$Nodes]
+
+# Multiple targets: cml() coordinates orientation between neighborhoods
+targets2 <- which(node_names \%in\% c("tub", "bronc"))
+res_multi <- cml(true_dag = true_dag, targets = targets2,
+                 node_names = node_names, verbose = FALSE)
+node_names[res_multi$Nodes]
+}

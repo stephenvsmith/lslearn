@@ -1,0 +1,190 @@
+---
+title: "The CML and SNL Algorithms"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{The CML and SNL Algorithms}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 6,
+  fig.height = 4.5
+)
+```
+
+This article explains the two structure-learning algorithms implemented in
+lslearn -- **SNL** (Single Neighborhood Learning) and **CML** (Coordinated
+Multi-Neighborhood Learning) -- and the ideas they share. For hands-on usage
+of the `cml()`/`snl()` functions, see `vignette("getting-started")`.
+
+## Why local structure learning?
+
+Global causal discovery algorithms (like PC or FCI) estimate an entire
+directed acyclic graph (DAG) over every variable in a dataset. That is often
+more than a researcher actually needs: frequently, interest centers on the
+causes and effects of a handful of **target nodes** -- genes of interest in a
+regulatory network, say, or specific risk factors in an epidemiological
+study -- and estimating the full graph is both unnecessary and, in
+high-dimensional settings, extremely expensive and error-prone.
+
+lslearn's algorithms instead restrict computation to the **local
+neighborhoods** of a user-specified set of target nodes, at a fraction of the
+computational cost of a global algorithm, while (for CML in particular)
+still coordinating information *between* those neighborhoods so that more
+edges can be confidently oriented than if each neighborhood were learned in
+isolation.
+
+## Neighborhoods: first- and second-order
+
+For a target node $X_t$, its **Markov blanket** $N^1_t$ (its first-order
+neighbors) is the set of its parents, children, and spouses (co-parents of
+its children) -- the minimal set of variables that renders $X_t$
+conditionally independent of everything else in the graph. Together with
+$X_t$ itself, this is the node's **neighborhood**, $NB_t = N^1_t \cup
+\{t\}$.
+
+The **second-order neighbors** $N^2_t$ are, in turn, the first-order
+neighbors of $X_t$'s first-order neighbors (excluding $NB_t$ itself). These
+don't appear in the final estimated graph, but they're used during skeleton
+search to rule out false-positive edges within $NB_t$ that a purely
+first-order search would miss.
+
+The `asiaDAG` DAG shipped with the package (the classic 8-node "Asia" lung
+cancer network) is small enough to see this concretely. Taking `either` as
+the target:
+
+```{r asia-neighborhood, fig.alt = "Asia network with either as the target node, its five first-order neighbors (Markov blanket) in blue, and its two second-order neighbors in white."}
+suppressPackageStartupMessages(library(lslearn))
+data("asiaDAG")
+true_dag <- as.matrix(asiaDAG)
+nodes <- colnames(true_dag)
+
+# Parents, children and spouses -- the ingredients of a Markov blanket
+parents <- function(dag, i) which(dag[, i] == 1 & dag[i, ] == 0)
+children <- function(dag, i) which(dag[i, ] == 1 & dag[, i] == 0)
+spouses <- function(dag, i) {
+  ch <- children(dag, i)
+  setdiff(unique(unlist(lapply(ch, function(c) parents(dag, c)))), i)
+}
+mb <- function(dag, i) {
+  sort(union(union(parents(dag, i), children(dag, i)), spouses(dag, i)))
+}
+
+target <- which(nodes == "either")
+n1 <- mb(true_dag, target) # first-order neighbors
+nbhd <- union(n1, target)
+n2 <- setdiff(unique(unlist(lapply(n1, function(k) mb(true_dag, k)))), nbhd)
+
+cat("First-order neighbors (Markov blanket):", nodes[n1], "\n")
+cat("Second-order neighbors:", nodes[n2], "\n")
+
+if (requireNamespace("igraph", quietly = TRUE)) {
+  role <- rep("other", length(nodes))
+  role[n2] <- "second-order"
+  role[n1] <- "first-order"
+  role[target] <- "target"
+  colors <- c(
+    target = "gold", `first-order` = "lightblue", `second-order` = "white"
+  )
+
+  g <- igraph::graph_from_adjacency_matrix(true_dag, mode = "directed")
+  igraph::V(g)$color <- colors[role]
+  set.seed(42)
+  plot(g,
+    vertex.size = 30, vertex.label.cex = 0.9, edge.arrow.size = 0.5,
+    layout = igraph::layout_with_fr(g)
+  )
+}
+```
+
+Notice `bronc` is highlighted as a first-order neighbor even though it has
+no direct edge to `either` in the plot -- it's `either`'s **spouse**,
+co-parenting `dysp` with it. A Markov blanket is about more than direct
+adjacency, and this is exactly the kind of relationship a skeleton search
+needs to consider when deciding whether `bronc` and `either` should be
+d-separated.
+
+## SNL: the single-neighborhood baseline
+
+SNL applies a local, PC-algorithm-style search independently to each
+target's neighborhood:
+
+1. Start with a complete undirected graph over $NB_t$.
+2. For every pair of nodes still connected, search for a conditioning set
+   (drawn from $N^1_t \cup N^2_t$) that renders them independent; if found,
+   remove the edge and record the conditioning set.
+3. Identify v-structures (unshielded colliders) using the recorded
+   conditioning sets, then apply Meek's rules to orient as many of the
+   remaining edges as the skeleton and v-structures allow.
+
+When there are multiple targets, SNL simply repeats this procedure once per
+target, independently. That independence is also SNL's main limitation:
+information never flows between two different targets' neighborhoods, so
+edges that could only be oriented by reasoning about *both* neighborhoods
+together are left unresolved. SNL exists in the package chiefly as a
+baseline to measure CML's improvement against.
+
+## CML: coordinating across neighborhoods
+
+CML addresses that limitation directly. Instead of learning each
+neighborhood in isolation, it treats the union of *all* target
+neighborhoods, $N = \bigcup_t NB_t$, as a single mixed graph (a maximal
+ancestral graph, or MAG) that can also represent latent confounding between
+neighborhoods -- letting causal information about how two neighborhoods
+relate propagate between them, even when the neighborhoods themselves are
+disjoint.
+
+Skeleton recovery happens in two phases:
+
+- **Phase 1 (union skeleton recovery):** search for separating sets within
+  $O = N$, the union of every target's first-order neighbors. Edges between
+  two different neighborhoods that can't be separated this way are
+  preserved -- they typically correspond to an *inducing path* running
+  through nodes outside any neighborhood, and keeping them is what lets
+  information later flow between neighborhoods.
+- **Phase 2 (local skeleton recovery):** for each target in turn, refine the
+  skeleton *within* that target's own neighborhood using second-order
+  neighbors as additional conditioning candidates, removing false-positive
+  edges the coarser first phase couldn't.
+
+After the skeleton is fixed, CML applies FCI's v-structure rule and a subset
+of its orientation rules (R1-R4 and R8-R10; the rules specific to selection
+bias, which this package doesn't model, are omitted) to the whole graph at
+once -- including triples that span two different neighborhoods. This is
+the heart of the "coordination": a v-structure formed by two
+between-neighborhood edges at a shared node can trigger orientations in a
+neighborhood that, learned on its own, would have had no v-structure to
+start from at all.
+
+Finally, a neighborhood-specific rule simplifies notation for edges that lie
+entirely *within* one target's neighborhood (where CML's assumptions rule
+out any remaining ambiguity): a `o-o` edge becomes a plain undirected edge,
+and a `o->` edge becomes a directed one. Between-neighborhood edges, by
+contrast, may remain bidirected in the final output -- reflecting real
+uncertainty about the (possibly latent) relationship connecting two
+neighborhoods, rather than something the model can resolve away.
+
+## Population vs. sample versions
+
+Both `cml()` and `snl()` come in two flavors, controlled by whether you pass
+`data`:
+
+- **Population (oracle) version** (`data = NULL`, `true_dag` supplied):
+  conditional independence is checked directly against the true DAG rather
+  than through a statistical test. This is mainly useful for verifying the
+  algorithms' behavior on a known structure (as in this vignette), or for
+  studying an algorithm's large-sample behavior without simulating data.
+- **Sample version** (`data` supplied): conditional independence is
+  assessed via a statistical test (partial-correlation-based `testIndFisher`
+  for continuous data, or `gSquare` for discrete data) at significance level
+  `tol`.
+
+A third, "semi-sample" mode is also available: supplying *both* `data` and
+`true_dag` uses the true DAG to identify neighborhoods (skipping Markov
+blanket estimation) while still running the skeleton search's conditional
+independence tests on the data. See `vignette("getting-started")` for all
+three in action.

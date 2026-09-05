@@ -6,3 +6,35 @@ navbar:
   structure:
     left:  [intro, reference, articles, news]
     right: [github]
+
+articles:
+  - title: Articles
+    navbar: ~
+    contents:
+      - algorithms
+      - getting-started
+
+reference:
+  - title: Structure Learning
+    desc: >
+      Estimate the local causal structure around a set of target nodes.
+      See `vignette("algorithms")` for how these differ.
+    contents:
+      - cml
+      - cml_mag
+      - snl
+  - title: Evaluating and Visualizing Results
+    contents:
+      - allMetrics
+      - plot_output
+  - title: Example Datasets
+    desc: >
+      Networks and simulated data used throughout the documentation and
+      test suite.
+    contents:
+      - asiaDAG
+      - asiadf
+      - andesDAG
+  - title: Package
+    contents:
+      - lslearn-package
