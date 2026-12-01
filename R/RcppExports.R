@@ -101,6 +101,46 @@ popCML_mag <- function(true_dag, targets, nodes_interest, names, lmax = 3L, verb
     .Call(`_lslearn_popCML_mag`, true_dag, targets, nodes_interest, names, lmax, verbose)
 }
 
+#' @noRd
+getEdgeNumber <- function(G) {
+    .Call(`_lslearn_getEdgeNumber`, G)
+}
+
+#' @noRd
+sharedNeighborhood <- function(reference, targets, i, j, verbose = FALSE) {
+    .Call(`_lslearn_sharedNeighborhood`, reference, targets, i, j, verbose)
+}
+
+#' @noRd
+inTargetNeighborhood <- function(reference, targets, i, verbose = FALSE) {
+    .Call(`_lslearn_inTargetNeighborhood`, reference, targets, i, verbose)
+}
+
+#' @noRd
+compareSkeletons <- function(est, truth, verbose = FALSE) {
+    .Call(`_lslearn_compareSkeletons`, est, truth, verbose)
+}
+
+#' @noRd
+compareVStructures <- function(est, truth, verbose = FALSE) {
+    .Call(`_lslearn_compareVStructures`, est, truth, verbose)
+}
+
+#' @noRd
+parentRecoveryAccuracy <- function(est, truth, targets, verbose = FALSE) {
+    .Call(`_lslearn_parentRecoveryAccuracy`, est, truth, targets, verbose)
+}
+
+#' @noRd
+interNeighborhoodEdgeMetrics <- function(est, reference, true_dag, nbhd, verbose = FALSE) {
+    .Call(`_lslearn_interNeighborhoodEdgeMetrics`, est, reference, true_dag, nbhd, verbose)
+}
+
+#' @noRd
+overallF1 <- function(est, ref, targets, verbose = FALSE) {
+    .Call(`_lslearn_overallF1`, est, ref, targets, verbose)
+}
+
 #' Score an Estimated Graph Against a Ground-Truth DAG
 #'
 #' `allMetrics()` bundles every graph-comparison metric in this file
@@ -158,49 +198,11 @@ popCML_mag <- function(true_dag, targets, nodes_interest, names, lmax = 3L, verb
 #'   ref_graph = ref_graph,
 #'   targets = target - 1, # 0-based
 #'   true_dag = true_dag,
-#'   nbhd = seq(0, ncol(res$amat) - 1), # identity: amat uses true_dag's
-NULL
-
-#' @noRd
-getEdgeNumber <- function(G) {
-    .Call(`_lslearn_getEdgeNumber`, G)
-}
-
-#' @noRd
-sharedNeighborhood <- function(reference, targets, i, j, verbose = FALSE) {
-    .Call(`_lslearn_sharedNeighborhood`, reference, targets, i, j, verbose)
-}
-
-#' @noRd
-inTargetNeighborhood <- function(reference, targets, i, verbose = FALSE) {
-    .Call(`_lslearn_inTargetNeighborhood`, reference, targets, i, verbose)
-}
-
-#' @noRd
-compareSkeletons <- function(est, truth, verbose = FALSE) {
-    .Call(`_lslearn_compareSkeletons`, est, truth, verbose)
-}
-
-#' @noRd
-compareVStructures <- function(est, truth, verbose = FALSE) {
-    .Call(`_lslearn_compareVStructures`, est, truth, verbose)
-}
-
-#' @noRd
-parentRecoveryAccuracy <- function(est, truth, targets, verbose = FALSE) {
-    .Call(`_lslearn_parentRecoveryAccuracy`, est, truth, targets, verbose)
-}
-
-#' @noRd
-interNeighborhoodEdgeMetrics <- function(est, reference, true_dag, nbhd, verbose = FALSE) {
-    .Call(`_lslearn_interNeighborhoodEdgeMetrics`, est, reference, true_dag, nbhd, verbose)
-}
-
-#' @noRd
-overallF1 <- function(est, ref, targets, verbose = FALSE) {
-    .Call(`_lslearn_overallF1`, est, ref, targets, verbose)
-}
-
+#'   # identity: amat uses true_dag's numbering
+#'   nbhd = seq(0, ncol(res$amat) - 1),
+#'   algo = "cml"
+#' )
+#' @export
 allMetrics <- function(est, ref_graph, targets, true_dag, nbhd, verbose = FALSE, algo = "pc", which_nodes = "") {
     .Call(`_lslearn_allMetrics`, est, ref_graph, targets, true_dag, nbhd, verbose, algo, which_nodes)
 }

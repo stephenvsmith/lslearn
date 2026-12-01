@@ -81,7 +81,8 @@ allMetrics(
   ref_graph = ref_graph,
   targets = target - 1, # 0-based
   true_dag = true_dag,
-  nbhd = seq(0, ncol(res$amat) - 1), # identity: amat uses true_dag's numbering
+  # identity: amat uses true_dag's numbering
+  nbhd = seq(0, ncol(res$amat) - 1),
   algo = "cml"
 )
 }

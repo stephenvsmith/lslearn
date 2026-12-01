@@ -659,8 +659,11 @@ double overallF1(NumericMatrix est, NumericMatrix ref, NumericVector targets,
 //'   ref_graph = ref_graph,
 //'   targets = target - 1, # 0-based
 //'   true_dag = true_dag,
-//'   nbhd = seq(0, ncol(res$amat) - 1), # identity: amat uses true_dag's
-// numbering '   algo = "cml" ' ) ' @export
+//'   # identity: amat uses true_dag's numbering
+//'   nbhd = seq(0, ncol(res$amat) - 1),
+//'   algo = "cml"
+//' )
+//' @export
 // [[Rcpp::export]]
 DataFrame allMetrics(NumericMatrix est, NumericMatrix ref_graph,
                      NumericVector targets, NumericMatrix true_dag,
