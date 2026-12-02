@@ -1,0 +1,196 @@
+---
+title: "Getting Started with lslearn"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting Started with lslearn}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+This article walks through the main functions in lslearn -- `cml()`,
+`snl()`, `allMetrics()`, and `plot_output()` -- on the small, built-in
+`asiaDAG` network. For a conceptual explanation of what the algorithms are
+actually doing, see `vignette("algorithms")`.
+
+```{r setup}
+library(lslearn)
+data("asiaDAG")
+data("asiadf")
+
+true_dag <- as.matrix(asiaDAG)
+nodes <- colnames(true_dag)
+nodes
+```
+
+`asiaDAG` is the classic 8-node "Asia" network, and `asiadf` is 500
+observations simulated from a linear Gaussian model over that structure --
+both ship with the package, so every example below is fully reproducible.
+
+## The three ways to run `cml()`/`snl()`
+
+Both `cml()` and `snl()` take an optional `data` argument and an optional
+`true_dag` argument. Which one(s) you supply determines the mode:
+
+```{r target}
+target <- which(nodes == "either")
+node_names <- nodes
+```
+
+### Population (oracle) version
+
+Supplying only `true_dag` runs the algorithm against the true graph
+directly, using no data at all -- useful for understanding what an
+algorithm can identify in the large-sample limit, with no estimation error.
+
+```{r pop}
+res_pop <- cml(
+  true_dag = true_dag, targets = target, node_names = node_names,
+  verbose = FALSE
+)
+names(res_pop)
+```
+
+The result is a list. The entries you'll use most:
+
+- `amat`: the estimated adjacency matrix, over *all* of the original nodes
+  (not just the ones near the target) -- nodes outside the estimated
+  neighborhood are left with no edges.
+- `Nodes`: which nodes (1-based, matching `node_names`) were actually
+  considered by the algorithm.
+- `S`: the separating sets found during skeleton search, one per pair of
+  nodes.
+- `referenceDAG`: the DAG used as ground truth (`true_dag` itself, in the
+  population version).
+
+```{r pop-nodes}
+node_names[res_pop$Nodes]
+```
+
+That's the target (`either`) together with its first- and second-order
+neighbors, exactly as described in `vignette("algorithms")`.
+
+### Sample version
+
+Supplying only `data` estimates the neighborhood from data first (via an
+internal Markov Blanket estimation step), then runs the same skeleton
+search using conditional independence tests instead of the true graph:
+
+```{r sample}
+res_sample <- cml(
+  data = asiadf, targets = target, node_names = node_names,
+  verbose = FALSE
+)
+node_names[res_sample$Nodes]
+res_sample$MBNumTests # tests spent on Markov Blanket estimation
+res_sample$NumTests # tests spent on skeleton search itself
+```
+
+### Semi-sample version
+
+Supplying *both* `true_dag` and `data` skips Markov Blanket estimation
+(using `true_dag` to identify the neighborhood directly, as in the
+population version) but still runs the skeleton search's conditional
+independence tests on the data rather than against the true graph. This is
+mainly useful for isolating how much estimation error comes from skeleton
+search specifically, versus Markov Blanket estimation.
+
+```{r semi-sample}
+res_semi <- cml(
+  data = asiadf, true_dag = true_dag, targets = target,
+  node_names = node_names, verbose = FALSE
+)
+node_names[res_semi$Nodes]
+```
+
+## `cml()` vs. `snl()`
+
+For a single target, `cml()` and `snl()` produce identical output --
+`cml()`'s advantage is *coordinating* information between multiple targets'
+neighborhoods, which a single target obviously can't exercise:
+
+```{r cml-vs-snl-single}
+res_snl <- snl(
+  true_dag = true_dag, targets = target, node_names = node_names,
+  verbose = FALSE
+)
+identical(res_pop$amat, res_snl$amat)
+```
+
+With multiple targets, both functions take a vector of target indices:
+
+```{r multi-target}
+targets2 <- which(node_names %in% c("tub", "bronc"))
+res_cml_multi <- cml(
+  true_dag = true_dag, targets = targets2, node_names = node_names,
+  verbose = FALSE
+)
+node_names[res_cml_multi$Nodes]
+```
+
+`Nodes` now spans the union of both targets' neighborhoods. See
+`vignette("algorithms")` for how `cml()` uses between-neighborhood
+structure like this to orient edges that `snl()`, treating each
+neighborhood in isolation, cannot.
+
+## Evaluating an estimate against the ground truth
+
+`allMetrics()` scores an estimated graph against a known reference,
+combining skeleton recovery, v-structure recovery, parent-recovery accuracy,
+cross-neighborhood ancestral-edge recovery, and an overall F1 score into one
+row. It needs `true_dag` (the *full* ground-truth network) as well as a
+reference graph restricted to the same nodes as the estimate, and an
+`nbhd` argument mapping the estimate's own node numbering onto `true_dag`'s
+-- since `amat` here is already expressed in `true_dag`'s own numbering
+(0-based, for C-level compatibility), that mapping is simply the identity:
+
+```{r metrics}
+ref_graph <- true_dag
+ref_graph[-res_pop$Nodes, ] <- 0
+ref_graph[, -res_pop$Nodes] <- 0
+
+scores <- allMetrics(
+  est = res_pop$amat,
+  ref_graph = ref_graph,
+  targets = target - 1, # allMetrics uses 0-based indices
+  true_dag = true_dag,
+  nbhd = seq(0, ncol(res_pop$amat) - 1),
+  algo = "cml"
+)
+scores
+```
+
+The population version recovers the neighborhood perfectly here (F1 = 1),
+as expected with no estimation error. Comparing `res_sample`'s output the
+same way will generally show some deviation, reflecting normal
+finite-sample uncertainty in conditional independence testing.
+
+## Visualizing the result
+
+`plot_output()` draws the estimated neighborhood side-by-side with the
+corresponding piece of the true DAG, using
+[bnlearn](https://www.bnlearn.com/)'s plotting (which in turn needs
+Bioconductor's `Rgraphviz` package installed):
+
+```{r plot, fig.alt = "Estimated graph around the either target, next to the corresponding true subgraph."}
+if (requireNamespace("Rgraphviz", quietly = TRUE)) {
+  plot_output(res_pop, true_dag)
+} else {
+  message(
+    "Install Bioconductor's Rgraphviz to render this comparison plot: ",
+    'BiocManager::install("Rgraphviz")'
+  )
+}
+```
+
+`plot_output()` only works cleanly when the estimated graph's marks are all
+resolved to plain directed/undirected edges (as they will be for `snl()`,
+or for `cml()` on a single target, or on multiple targets whose
+neighborhoods don't require any unresolved between-neighborhood marks) --
+see `vignette("algorithms")` for what those marks mean when they do appear.

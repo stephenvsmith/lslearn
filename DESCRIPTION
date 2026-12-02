@@ -1,6 +1,6 @@
 Package: lslearn
 Title: Local Structure Learning for Causal DAGs
-Version: 0.0.0.1
+Version: 0.0.0.2
 Authors@R:
     person("Stephen", "Smith", , "stephensmith13424@gmail.com", role = c("aut", "cre"))
 Description: In learning the structure of a causal DAG, users frequently want to focus
@@ -17,10 +17,15 @@ Depends:
 Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.1.0
 Suggests:
+    igraph,
+    knitr,
     pcalg,
+    pkgdown,
+    rmarkdown,
     testthat (>= 3.0.0),
     xml2
 Config/testthat/edition: 3
+VignetteBuilder: knitr
 LinkingTo:
     Rcpp,
     RcppArmadillo,

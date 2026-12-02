@@ -621,7 +621,12 @@ double overallF1(NumericMatrix est, NumericMatrix ref, NumericVector targets,
 //'   in the original network, not just the ones in `est`), used to check
 //'   ancestral relationships for `interNeighborhoodEdgeMetrics()`.
 //' @param nbhd A mapping from `est`'s node numbering to `true_dag`'s node
-//'   numbering (i.e. `est`'s neighborhood, in `true_dag`'s indices).
+//'   numbering (i.e. `est`'s neighborhood, in `true_dag`'s indices). Must
+//'   have length `ncol(est)`: one entry per row/column of `est`, not one
+//'   entry per node `cml()`/`snl()` actually considered. Since `cml()`'s
+//'   and `snl()`'s `amat` are already returned embedded in `true_dag`'s own
+//'   numbering (see their documentation), `nbhd` is usually simply
+//'   `seq(0, ncol(est) - 1)` -- not, e.g., `Nodes - 1` from their result.
 //' @param verbose Whether to print detailed output.
 //' @param algo A short label for the algorithm being evaluated (e.g.
 //'   `"cml"`, `"snl"`, `"pc"`), used as a prefix on most column names.
@@ -634,6 +639,30 @@ double overallF1(NumericMatrix est, NumericMatrix ref, NumericVector targets,
 //'   ancestral-edge recovery counts, and the overall F1 score -- all column
 //'   names prefixed with `algo` (and `which_nodes` for the skeleton/
 //'   v-structure columns).
+//'
+//' @examples
+//' data("asiaDAG")
+//' true_dag <- as.matrix(asiaDAG)
+//' node_names <- colnames(true_dag)
+//' target <- which(node_names == "either")
+//'
+//' res <- cml(true_dag = true_dag, targets = target,
+//'           node_names = node_names, verbose = FALSE)
+//'
+//' # Ground truth restricted to the nodes cml() actually considered
+//' ref_graph <- true_dag
+//' ref_graph[-res$Nodes, ] <- 0
+//' ref_graph[, -res$Nodes] <- 0
+//'
+//' allMetrics(
+//'   est = res$amat,
+//'   ref_graph = ref_graph,
+//'   targets = target - 1, # 0-based
+//'   true_dag = true_dag,
+//'   # identity: amat uses true_dag's numbering
+//'   nbhd = seq(0, ncol(res$amat) - 1),
+//'   algo = "cml"
+//' )
 //' @export
 // [[Rcpp::export]]
 DataFrame allMetrics(NumericMatrix est, NumericMatrix ref_graph,

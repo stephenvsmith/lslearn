@@ -178,3 +178,13 @@ NumericMatrix checkSNLPop(NumericMatrix td, NumericVector t,
   snl.convertFinalGraph();
   return snl.getAmat();
 }
+
+// [[Rcpp::export]]
+List checkSNLSkelAndSepPop(NumericMatrix td, NumericVector t,
+                           NumericVector nodes_interest, StringVector names,
+                           int lmax = 5) {
+  SNL snl(td, t, nodes_interest, names, lmax, true);
+  snl.getSkeletonTarget(t(0));
+  return List::create(_["amat"] = snl.getAmat(),
+                      _["sepset"] = snl.getSepSetList());
+}

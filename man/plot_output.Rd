@@ -17,3 +17,18 @@ Plots the estimated graph (restricted to the nodes actually considered by
 the algorithm) side-by-side with the corresponding subgraph of the true
 DAG, for visual comparison.
 }
+\examples{
+data("asiaDAG")
+true_dag <- as.matrix(asiaDAG)
+node_names <- colnames(true_dag)
+target <- which(node_names == "either")
+res <- cml(
+  true_dag = true_dag, targets = target,
+  node_names = node_names, verbose = FALSE
+)
+
+# plot_output() additionally requires Bioconductor's Rgraphviz package
+if (requireNamespace("Rgraphviz", quietly = TRUE)) {
+  plot_output(res, true_dag)
+}
+}

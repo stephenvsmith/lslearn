@@ -54,3 +54,19 @@ skips the within-neighborhood mixed-graph conversion rules, leaving the
 result as an ancestral (MAG-style) graph rather than converting it to
 CML's own neighborhood notation.
 }
+\examples{
+data("asiaDAG")
+true_dag <- as.matrix(asiaDAG)
+node_names <- colnames(true_dag)
+target <- which(node_names == "either")
+
+# Leaves cross-neighborhood ancestral marks unresolved, so mixing them
+# with fully-resolved within-neighborhood marks is expected here.
+res <- suppressWarnings(
+  cml_mag(
+    true_dag = true_dag, targets = target,
+    node_names = node_names, verbose = FALSE
+  )
+)
+node_names[res$Nodes]
+}

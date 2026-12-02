@@ -31,7 +31,12 @@ in the original network, not just the ones in \code{est}), used to check
 ancestral relationships for \code{interNeighborhoodEdgeMetrics()}.}
 
 \item{nbhd}{A mapping from \code{est}'s node numbering to \code{true_dag}'s node
-numbering (i.e. \code{est}'s neighborhood, in \code{true_dag}'s indices).}
+numbering (i.e. \code{est}'s neighborhood, in \code{true_dag}'s indices). Must
+have length \code{ncol(est)}: one entry per row/column of \code{est}, not one
+entry per node \code{cml()}/\code{snl()} actually considered. Since \code{cml()}'s
+and \code{snl()}'s \code{amat} are already returned embedded in \code{true_dag}'s own
+numbering (see their documentation), \code{nbhd} is usually simply
+\code{seq(0, ncol(est) - 1)} -- not, e.g., \code{Nodes - 1} from their result.}
 
 \item{verbose}{Whether to print detailed output.}
 
@@ -56,4 +61,28 @@ v-structure columns).
 \code{targets}, cross-neighborhood ancestral-edge recovery, and the overall
 F1 score) into a single one-row data frame, for evaluating the output
 of \code{cml()}/\code{snl()} against a known ground-truth network.
+}
+\examples{
+data("asiaDAG")
+true_dag <- as.matrix(asiaDAG)
+node_names <- colnames(true_dag)
+target <- which(node_names == "either")
+
+res <- cml(true_dag = true_dag, targets = target,
+          node_names = node_names, verbose = FALSE)
+
+# Ground truth restricted to the nodes cml() actually considered
+ref_graph <- true_dag
+ref_graph[-res$Nodes, ] <- 0
+ref_graph[, -res$Nodes] <- 0
+
+allMetrics(
+  est = res$amat,
+  ref_graph = ref_graph,
+  targets = target - 1, # 0-based
+  true_dag = true_dag,
+  # identity: amat uses true_dag's numbering
+  nbhd = seq(0, ncol(res$amat) - 1),
+  algo = "cml"
+)
 }
