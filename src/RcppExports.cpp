@@ -1893,6 +1893,21 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// checkSNLSkelAndSepPop
+List checkSNLSkelAndSepPop(NumericMatrix td, NumericVector t, NumericVector nodes_interest, StringVector names, int lmax);
+RcppExport SEXP _lslearn_checkSNLSkelAndSepPop(SEXP tdSEXP, SEXP tSEXP, SEXP nodes_interestSEXP, SEXP namesSEXP, SEXP lmaxSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type td(tdSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type t(tSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type nodes_interest(nodes_interestSEXP);
+    Rcpp::traits::input_parameter< StringVector >::type names(namesSEXP);
+    Rcpp::traits::input_parameter< int >::type lmax(lmaxSEXP);
+    rcpp_result_gen = Rcpp::wrap(checkSNLSkelAndSepPop(td, t, nodes_interest, names, lmax));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 RcppExport SEXP run_testthat_tests(SEXP);
 
@@ -2028,6 +2043,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_lslearn_checkSNL", (DL_FUNC) &_lslearn_checkSNL, 5},
     {"_lslearn_checkSNLRun", (DL_FUNC) &_lslearn_checkSNLRun, 5},
     {"_lslearn_checkSNLPop", (DL_FUNC) &_lslearn_checkSNLPop, 4},
+    {"_lslearn_checkSNLSkelAndSepPop", (DL_FUNC) &_lslearn_checkSNLSkelAndSepPop, 5},
     {"run_testthat_tests", (DL_FUNC) &run_testthat_tests, 1},
     {NULL, NULL, 0}
 };

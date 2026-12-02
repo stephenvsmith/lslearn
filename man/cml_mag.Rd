@@ -63,8 +63,10 @@ target <- which(node_names == "either")
 # Leaves cross-neighborhood ancestral marks unresolved, so mixing them
 # with fully-resolved within-neighborhood marks is expected here.
 res <- suppressWarnings(
-  cml_mag(true_dag = true_dag, targets = target,
-         node_names = node_names, verbose = FALSE)
+  cml_mag(
+    true_dag = true_dag, targets = target,
+    node_names = node_names, verbose = FALSE
+  )
 )
 node_names[res$Nodes]
 }

@@ -803,3 +803,7 @@ checkSNLPop <- function(td, t, nodes_interest, names) {
     .Call(`_lslearn_checkSNLPop`, td, t, nodes_interest, names)
 }
 
+checkSNLSkelAndSepPop <- function(td, t, nodes_interest, names, lmax = 5L) {
+    .Call(`_lslearn_checkSNLSkelAndSepPop`, td, t, nodes_interest, names, lmax)
+}
+

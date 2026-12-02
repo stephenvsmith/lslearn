@@ -144,22 +144,6 @@ void SNL::getSkeletonTarget(const size_t &t) {
   target_neighborhood.push_back(target_efficient);
   std::sort(target_neighborhood.begin(), target_neighborhood.end());
 
-  // Per Algorithm 2 (line 3), separating sets for every pair in this
-  // target's neighborhood are drawn from a single shared pool: the
-  // target's first- and second-order neighbors (N1_t U N2_t), in true
-  // node numbering. The target itself is trivially adjacent to every
-  // member of N1_t, so it must remain a valid conditioning candidate for
-  // separating pairs within its own neighborhood (e.g. a parent and
-  // child of t, which are only d-separated by conditioning on t).
-  NumericVector n1_t = mb_list->getMB(t);
-  NumericVector nbt_true = clone(n1_t);
-  nbt_true.push_back(t);
-  bool nbt_tmp = mb_list->silencer();
-  NumericVector n2_t = mb_list->getMBMultipleTargets(nbt_true, false, true);
-  mb_list->removeSilencer(nbt_tmp);
-  NumericVector target_pool = union_(n1_t, n2_t);
-  target_pool.push_back(t);
-
   if (verbose) {
     Rcout << "\n\nFinding skeleton for the neighborhood of target " << t;
     Rcout << " (Name: " << names(t)
@@ -205,31 +189,54 @@ void SNL::getSkeletonTarget(const size_t &t) {
             Rcout << "The value of j is " << j << std::endl;
           }
           if (l > 0) {
-            // Candidates are drawn from the shared target-level pool
-            // (N1_t U N2_t), minus i and j themselves, using the true node
-            // numbers (check documentation for this function)
-            neighbors =
-                setdiff(target_pool, NumericVector::create(neighborhood(i),
-                                                           neighborhood(j)));
+            // Per Algorithm 2 (line 3, revised), separating sets are drawn
+            // from N1(i) \ {j} and N1(j) \ {i} as two separate candidate
+            // pools, using the true node numbers (check documentation for
+            // this function) -- the same per-pair rule CML's local
+            // skeleton phase uses (Algorithm 1, line 9). SNL is CML's
+            // local-skeleton rule applied to one target at a time.
+            bool tmp = mb_list->silencer();
+            NumericVector neighbors_i =
+                setdiff(mb_list->getMB(neighborhood(i)),
+                        NumericVector::create(neighborhood(j)));
+            NumericVector neighbors_j =
+                setdiff(mb_list->getMB(neighborhood(j)),
+                        NumericVector::create(neighborhood(i)));
+            mb_list->removeSilencer(tmp);
             if (verbose) {
-              printVecElementsNoNames(neighbors,
-                                      "Potential separating nodes: ", "\n");
+              printVecElementsNoNames(
+                  neighbors_i,
+                  "Potential separating nodes (from i's MB): ", "\n");
+              printVecElementsNoNames(
+                  neighbors_j,
+                  "Potential separating nodes (from j's MB): ", "\n");
+            }
+            // If there are enough potential neighbors to match the current
+            // separating set size, we continue
+            if (neighbors_i.length() >= l) {
+              cont = true; // we may continue because adjacency sets are
+                           // large enough
+              kvals = combn_cpp(neighbors_i, l);
+              checkSeparation(l, i, j, kvals);
+            }
+            // Only try j's own MB if i and j haven't already been separated
+            if (C_tilde->getAmatVal(i, j) != 0 && neighbors_j.length() >= l) {
+              cont = true;
+              kvals = combn_cpp(neighbors_j, l);
+              checkSeparation(l, i, j, kvals);
             }
           } else {
-            neighbors = NA_REAL; // l = 0
-          }
-          // If there are enough potential neighbors to match the current
-          // separating set size, we continue
-          if (neighbors.length() >= l) {
-            cont = true; // we may continue because adjacency sets are large
-                         // enough
-            if (verbose && l > 0) {
-              Rcout << "There are " << neighbors.length() << " neighbor(s).\n";
+            neighbors = NA_REAL; // l = 0: a single marginal test, unchanged
+            // If there are enough potential neighbors to match the current
+            // separating set size, we continue
+            if (neighbors.length() >= l) {
+              cont = true; // we may continue because adjacency sets are
+                           // large enough
+              // We use all combinations of the Markov Blanket of size l
+              // to see if we can separate nodes i and j
+              kvals = combn_cpp(neighbors, l);
+              checkSeparation(l, i, j, kvals);
             }
-            // We use all combinations of the Markov Blanket of size l
-            // to see if we can separate nodes i and j
-            kvals = combn_cpp(neighbors, l);
-            checkSeparation(l, i, j, kvals);
           }
         }
       }

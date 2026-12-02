@@ -367,3 +367,65 @@ test_that("Testing data structure correctness", {
   dag_df <- data.frame(asia_dag)
   expect_error(tmp <- snl(true_dag = dag_df, targets = t), NA)
 })
+
+# Per-pair separating sets (Algorithm 2, line 3, revised) --------------------
+
+test_that("Separating sets are drawn per-pair, not from a shared pool", {
+  # Two parallel chains from a to b, funneled through a shared bottleneck
+  # node 'n': a-p1-n-q1-b and a-p2-n-q2-b. Neither path has a collider, so
+  # both are open at l = 0 (a and b are dependent). Conditioning on just
+  # {n} blocks both paths at once (a valid l = 1 separator). Conditioning
+  # on any single one of {p1, p2, q1, q2} blocks only one of the two
+  # paths, leaving the other open -- not sufficient alone; a valid
+  # separator built only from p/q nodes needs two of them together
+  # (l = 2), e.g. {p1, p2} or {q1, q2}.
+  #
+  # m is a third parent of t (MB(t) = {a, b, m}), and m -> n makes n a
+  # first-order neighbor of m. So n was reachable, for the pair (a, b),
+  # under the old shared pool (N1(t) u N2(t)) -- but NOT under the
+  # per-pair rule (N1(a) u N1(b)), since n is only adjacent to p1/p2/q1/q2,
+  # never to a or b themselves. p1, p2, q1, q2 are directly adjacent to
+  # a/b, so they're in both pools.
+  #
+  # Under the old shared-pool rule, SNL separated (a, b) with {n} at
+  # l = 1 -- a node outside N1(a) u N1(b). Under the per-pair rule, SNL
+  # cannot see n for this pair at all, so it must go to l = 2 and finds a
+  # 2-element separator drawn only from N1(a) u N1(b) (here, {p1, p2}).
+  nodes <- c("a", "b", "n", "m", "p1", "p2", "q1", "q2", "t")
+  p <- length(nodes)
+  dag <- matrix(0, p, p, dimnames = list(nodes, nodes))
+  e <- function(from, to) dag[from, to] <<- 1
+  e("a", "p1")
+  e("a", "p2")
+  e("p1", "n")
+  e("p2", "n")
+  e("n", "q1")
+  e("n", "q2")
+  e("q1", "b")
+  e("q2", "b")
+  e("m", "n")
+  e("a", "t")
+  e("b", "t")
+  e("m", "t")
+
+  target <- which(nodes == "t") - 1L # 0-based
+  n1_a_union_n1_b <- which(nodes %in% c("p1", "p2", "q1", "q2", "t", "m")) - 1L
+  n_idx <- which(nodes == "n") - 1L
+  a_idx <- which(nodes == "a") - 1L
+  b_idx <- which(nodes == "b") - 1L
+
+  result <- checkSNLSkelAndSepPop(dag, target, seq(0, p - 1), nodes, lmax = 5)
+
+  # The a-b edge is correctly removed from the skeleton.
+  expect_equal(result$amat[a_idx + 1, b_idx + 1], 0)
+
+  sep_ab <- result$sepset[[a_idx + 1]][[b_idx + 1]]
+  sep_ab <- sep_ab[sep_ab != -1] # drop the SepSetList sentinel, if present
+
+  # The recorded separating set is non-empty, entirely within
+  # N1(a) u N1(b), and in particular never includes n -- unlike the old
+  # shared-pool rule, which separated this pair with {n} alone at l = 1.
+  expect_true(length(sep_ab) > 0)
+  expect_true(all(sep_ab %in% n1_a_union_n1_b))
+  expect_false(n_idx %in% sep_ab)
+})

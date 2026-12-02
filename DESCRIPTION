@@ -1,6 +1,6 @@
 Package: lslearn
 Title: Local Structure Learning for Causal DAGs
-Version: 0.0.0.1
+Version: 0.0.0.2
 Authors@R:
     person("Stephen", "Smith", , "stephensmith13424@gmail.com", role = c("aut", "cre"))
 Description: In learning the structure of a causal DAG, users frequently want to focus

@@ -114,9 +114,16 @@ SNL applies a local, PC-algorithm-style search independently to each
 target's neighborhood:
 
 1. Start with a complete undirected graph over $NB_t$.
-2. For every pair of nodes still connected, search for a conditioning set
-   (drawn from $N^1_t \cup N^2_t$) that renders them independent; if found,
-   remove the edge and record the conditioning set.
+2. For every pair of nodes $(i, j)$ still connected, search for a
+   conditioning set $S_{ij} \subseteq N^1_i \setminus \{j\}$, or
+   $S_{ij} \subseteq N^1_j \setminus \{i\}$, such that $X_i \perp X_j \mid
+   S_{ij}$; if found, remove the edge and record the conditioning set.
+   This is CML's own local-skeleton rule (see below) applied to one
+   target at a time, rather than a pool shared across every pair in the
+   neighborhood -- which matters for targets with large Markov blankets,
+   where a shared pool makes the number of candidate conditioning sets
+   grow with the *combined* size of every neighbor's own neighborhood,
+   not just the pair's.
 3. Identify v-structures (unshielded colliders) using the recorded
    conditioning sets, then apply Meek's rules to orient as many of the
    remaining edges as the skeleton and v-structures allow.
